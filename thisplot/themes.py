@@ -543,31 +543,163 @@ def cap_figure_axes(
     fig: Figure,
     *,
     palette: str = "slate",
+    axis_color: Optional[str] = None,
     discrete_axis: str = "line",
+    hide_discrete_y: bool = False,
+    hide_both_discrete: bool = False,
+    preserve_colored_y: bool = True,
     grid: Union[bool, str, None] = None,
     axis_linewidth: float = 0.58,
+    grid_linewidth: float = 0.45,
     tick_length: float = 2.6,
+    tick_pad: float = 2.2,
 ) -> Figure:
+    tok = theme_tokens(palette)
+    acol = axis_color or tok["axis"]
+    neutral_inks = {
+        tok["ink"],
+        tok["ink"].lower(),
+        tok["ink"].upper(),
+        "black",
+        "#000000",
+        "#24323D",
+        "#24323d",
+        "#162739",
+        "#142334",
+        (0.0, 0.0, 0.0, 1.0),
+    }
+    grid_mode = _normalize_axis_mode(grid, ("both", "x", "y", "none"), "grid")
     fig.canvas.draw()
     for ax in fig.axes:
         if getattr(ax, "_colorbar", None) is not None or ax.get_label() == "<colorbar>":
             continue
         if ax.spines["top"].get_visible() and ax.spines["right"].get_visible():
             continue
-        if not ax.spines["bottom"].get_visible() and not ax.spines["left"].get_visible():
+
+        if ax.yaxis.get_ticks_position() == "right" and not ax.xaxis.get_visible():
+            ax.spines["top"].set_visible(False)
+            ax.spines["bottom"].set_visible(False)
+            ax.spines["left"].set_visible(False)
+            ax.spines["right"].set_visible(True)
+            ax.spines["right"].set_linewidth(axis_linewidth)
+            rticks = _visible_ticks(
+                np.asarray(ax.get_yticks(), dtype=float),
+                *ax.get_ylim(),
+                ax.get_yscale() == "log",
+            )
+            if rticks.size >= 2:
+                ax.spines["right"].set_bounds(float(rticks.min()), float(rticks.max()))
+            ax.tick_params(axis="y", which="major", length=tick_length, width=axis_linewidth, pad=tick_pad)
+            ax.tick_params(axis="y", which="minor", length=0)
             continue
-        x_cont = _is_numeric_labels(ax.get_xticklabels())
-        y_cont = _is_numeric_labels(ax.get_yticklabels())
-        theme_capped(
-            ax,
-            x_cont=x_cont,
-            y_cont=y_cont,
-            palette=palette,
-            discrete_axis=discrete_axis,
-            grid=grid,
-            axis_linewidth=axis_linewidth,
-            tick_length=tick_length,
-        )
+
+        if (
+            not ax.spines["bottom"].get_visible()
+            and not ax.spines["left"].get_visible()
+            and not ax.spines["right"].get_visible()
+        ):
+            continue
+
+        x_vis = ax.spines["bottom"].get_visible()
+        y_vis = ax.spines["left"].get_visible()
+        x_num = _is_numeric_labels(ax.get_xticklabels()) if x_vis else False
+        y_num = _is_numeric_labels(ax.get_yticklabels()) if y_vis else False
+        has_x_lbls = any(t.get_text().strip() for t in ax.get_xticklabels())
+        has_y_lbls = any(t.get_text().strip() for t in ax.get_yticklabels())
+
+        if hide_both_discrete and x_vis and y_vis and has_x_lbls and has_y_lbls and (not x_num) and (not y_num):
+            ax.spines["bottom"].set_visible(False)
+            ax.spines["left"].set_visible(False)
+            ax.tick_params(axis="both", which="both", length=0, pad=tick_pad + 0.3)
+            continue
+
+        if x_vis:
+            if has_x_lbls and not x_num:
+                if discrete_axis == "none":
+                    ax.spines["bottom"].set_visible(False)
+                    ax.tick_params(axis="x", which="both", length=0, pad=tick_pad + 0.4)
+                else:
+                    ax.spines["bottom"].set_color(acol)
+                    ax.spines["bottom"].set_linewidth(axis_linewidth)
+                    ax.tick_params(axis="x", which="major", color=acol, length=0, pad=tick_pad + 0.4)
+            else:
+                ax.spines["bottom"].set_color(acol)
+                ax.spines["bottom"].set_linewidth(axis_linewidth)
+                xticks = _visible_ticks(
+                    np.asarray(ax.get_xticks(), dtype=float),
+                    *ax.get_xlim(),
+                    ax.get_xscale() == "log",
+                )
+                if xticks.size >= 2:
+                    ax.spines["bottom"].set_bounds(float(xticks.min()), float(xticks.max()))
+                ax.tick_params(
+                    axis="x",
+                    which="major",
+                    color=acol,
+                    length=tick_length,
+                    width=axis_linewidth,
+                    pad=tick_pad,
+                )
+                if ax.get_xscale() == "log":
+                    ax.tick_params(axis="x", which="minor", length=0)
+
+        if y_vis:
+            if has_y_lbls and not y_num:
+                if hide_discrete_y or discrete_axis == "none":
+                    ax.spines["left"].set_visible(False)
+                    ax.tick_params(axis="y", which="both", length=0, pad=tick_pad + 0.4)
+                else:
+                    ax.spines["left"].set_color(acol)
+                    ax.spines["left"].set_linewidth(axis_linewidth)
+                    ax.tick_params(axis="y", which="major", color=acol, length=0, pad=tick_pad + 0.4)
+            else:
+                yticks = _visible_ticks(
+                    np.asarray(ax.get_yticks(), dtype=float),
+                    *ax.get_ylim(),
+                    ax.get_yscale() == "log",
+                )
+                if yticks.size >= 2:
+                    ax.spines["left"].set_bounds(float(yticks.min()), float(yticks.max()))
+                ax.spines["left"].set_linewidth(axis_linewidth)
+                y_lbl_color = ax.yaxis.label.get_color()
+                if (not preserve_colored_y) or (y_lbl_color in neutral_inks):
+                    ax.spines["left"].set_color(acol)
+                    ax.tick_params(
+                        axis="y",
+                        which="major",
+                        color=acol,
+                        length=tick_length,
+                        width=axis_linewidth,
+                        pad=tick_pad,
+                    )
+                else:
+                    ax.tick_params(
+                        axis="y",
+                        which="major",
+                        length=tick_length,
+                        width=axis_linewidth,
+                        pad=tick_pad,
+                    )
+                if ax.get_yscale() == "log":
+                    ax.tick_params(axis="y", which="minor", length=0)
+
+        if ax.spines["right"].get_visible():
+            rticks = _visible_ticks(
+                np.asarray(ax.get_yticks(), dtype=float),
+                *ax.get_ylim(),
+                ax.get_yscale() == "log",
+            )
+            if rticks.size >= 2:
+                ax.spines["right"].set_bounds(float(rticks.min()), float(rticks.max()))
+            ax.spines["right"].set_linewidth(axis_linewidth)
+            ax.tick_params(axis="y", which="major", length=tick_length, width=axis_linewidth, pad=tick_pad)
+            if ax.get_yscale() == "log":
+                ax.tick_params(axis="y", which="minor", length=0)
+
+        if grid_mode != "none":
+            ax.set_axisbelow(True)
+            ax.grid(False)
+            ax.grid(True, axis=grid_mode, color=tok["grid"], linewidth=grid_linewidth, linestyle="-", zorder=0)
     return fig
 
 

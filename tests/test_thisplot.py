@@ -102,6 +102,39 @@ class TestThisplot(unittest.TestCase):
         tp.no_margin(ax3)
         plt.close(fig)
 
+    def test_cap_figure_axes_variants(self) -> None:
+        fig, (ax_num, ax_cat, ax_barh) = plt.subplots(1, 3, figsize=(8.0, 2.5))
+        ax_num.plot([0, 2, 4], [1, 5, 3])
+        ax_num.set_ylabel("Left", color="#1772B4")
+        ax_num.spines["left"].set_color("#1772B4")
+        ax_twin = ax_num.twinx()
+        ax_twin.plot([0, 2, 4], [10, 30, 20])
+        ax_twin.spines["top"].set_visible(False)
+
+        ax_cat.scatter([0, 1], [0, 1])
+        ax_cat.set_xticks([0, 1])
+        ax_cat.set_xticklabels(["A", "B"])
+        ax_cat.set_yticks([0, 1])
+        ax_cat.set_yticklabels(["X", "Y"])
+
+        ax_barh.barh(["M1", "M2"], [0.4, 0.8])
+
+        tp.cap_figure_axes(
+            fig,
+            axis_color="#354961",
+            hide_discrete_y=True,
+            hide_both_discrete=True,
+            axis_linewidth=0.55,
+            tick_length=2.2,
+        )
+        self.assertIsNotNone(ax_num.spines["bottom"].get_bounds())
+        self.assertIsNotNone(ax_twin.spines["right"].get_bounds())
+        self.assertFalse(ax_cat.spines["bottom"].get_visible())
+        self.assertFalse(ax_cat.spines["left"].get_visible())
+        self.assertFalse(ax_barh.spines["left"].get_visible())
+        self.assertTrue(ax_barh.spines["bottom"].get_visible())
+        plt.close(fig)
+
     def test_publication_invert_and_arial_pdf(self) -> None:
         fig = tp.figure_preset("overview")
         ax = fig.add_subplot(111)
