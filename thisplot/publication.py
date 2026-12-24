@@ -64,6 +64,7 @@ def add_panel_label(
     y: float = 1.05,
     fontsize: float = 10.0,
     fontweight: str = "bold",
+    va: str = "bottom",
     palette: str = "slate",
     color: Optional[str] = None,
 ) -> Text:
@@ -75,7 +76,7 @@ def add_panel_label(
         transform=ax.transAxes,
         fontsize=fontsize,
         fontweight=fontweight,
-        va="bottom",
+        va=va,
         ha="left",
         color=color or tok["ink"],
         clip_on=False,
@@ -91,15 +92,17 @@ def add_fig_label(
     title: Optional[str] = None,
     dx: float = 0.022,
     fontsize: float = 10.0,
+    fontweight: str = "bold",
+    va: str = "baseline",
     title_size: float = 7.4,
     palette: str = "slate",
     color: Optional[str] = None,
 ) -> Text:
     tok = theme_tokens(palette)
     ink = color or tok["ink"]
-    t = fig.text(x, y, letter, fontsize=fontsize, fontweight="bold", va="baseline", ha="left", color=ink)
+    t = fig.text(x, y, letter, fontsize=fontsize, fontweight=fontweight, va=va, ha="left", color=ink)
     if title:
-        fig.text(x + dx, y, title, fontsize=title_size, fontweight="normal", va="baseline", ha="left", color=ink)
+        fig.text(x + dx, y, title, fontsize=title_size, fontweight="normal", va=va, ha="left", color=ink)
     return t
 
 
