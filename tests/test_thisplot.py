@@ -1,0 +1,156 @@
+from __future__ import annotations
+
+from pathlib import Path
+import tempfile
+import unittest
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+import thisplot as tp
+
+
+class TestThisplot(unittest.TestCase):
+    def setUp(self) -> None:
+        tp.configure_style()
+
+    def test_chinese_colors_and_palettes(self) -> None:
+        cc = tp.ChineseColors()
+        self.assertEqual(len(cc.colors), 1058)
+        self.assertGreater(len(cc.blue), 50)
+        pals = tp.chinese_palettes()
+        self.assertIn("Chinese", pals)
+        self.assertIn("ChineseContinuous", pals)
+        self.assertIn("ChineseSet16", pals)
+        self.assertIn("ChineseBlue", pals)
+        self.assertEqual(len(pals["Chinese"]), 8)
+
+        disc = tp.palette_colors(["a", "b", "c"], palette="Chinese")
+        self.assertEqual(list(disc.keys()), ["a", "b", "c"])
+        self.assertEqual(disc["a"], pals["Chinese"][0])
+
+        cont = tp.palette_colors([1, 2, 3, 4], palette="Chinese", matched=True)
+        self.assertEqual(len(cont), 4)
+
+        with self.assertRaises(ValueError):
+            tp.palette_colors(["a", "b"], palette="Paired")
+
+        names = tp.show_palettes(palette_names=["Chinese", "ChineseRed"], plot=False)
+        self.assertEqual(names, ["Chinese", "ChineseRed"])
+
+    def test_colors_and_get_visual_colors(self) -> None:
+        self.assertEqual(tp.col2hex("red"), "#FF0000")
+        self.assertEqual(tp.adjust_colors("#000000", 0.5), "#808080")
+        self.assertEqual(tp.blend_colors(["#FF0000", "#0000FF"], mode="average"), "#9F409F")
+        self.assertEqual(tp.blend_colors(["#FF0000", "#00FF00"], mode="screen"), "#FFFF40")
+        self.assertEqual(tp.blend_colors(["#FF0000", "#00FF00"], mode="multiply"), "#404040")
+        self.assertEqual(tp.blend_colors(["#FF0000", "#0000FF"], mode="blend"), "#AA0055")
+        rnd = tp.simple_colors(5, palette="Chinese", seed=7)
+        self.assertEqual(len(rnd), 5)
+
+        by_num = tp.get_colors(1)
+        self.assertTrue(any(r["name"] == "shuilan" for r in by_num))
+        by_ch = tp.get_colors("水蓝")
+        self.assertEqual(by_ch[0]["hex"], "#D2F0F4")
+        by_pal = tp.get_colors("Chinese")
+        self.assertEqual(len(by_pal), 8)
+
+        widget = tp.visual_colors(["#1772B4", "#ED5736"], names=["群青", "妃色"], title="Demo")
+        self.assertIn("#1772B4", widget._repr_html_())
+        self.assertIn("群<br>青", widget._repr_html_())
+
+    def test_contrast_text_wcag_and_halo(self) -> None:
+        self.assertEqual(tp.contrast_text("#162739"), "white")
+        self.assertEqual(tp.contrast_text("#f5f8fb"), tp.SLATE["ink"])
+        self.assertEqual(tp.contrast_text("black", alpha=0.15), tp.SLATE["ink"])
+        self.assertEqual(tp.contrast_text(["navy", "ivory"]), ["white", tp.SLATE["ink"]])
+
+        fig, ax = plt.subplots(figsize=(3.0, 2.5))
+        t1 = tp.halo_text(ax, 0.5, 0.5, "72%", facecolor="#1772B4")
+        t2 = tp.halo_text(ax, 0.5, 0.3, "45%", facecolor="#F9BD10")
+        self.assertEqual(t1.get_color(), "white")
+        self.assertEqual(t2.get_color(), tp.SLATE["ink"])
+        plt.close(fig)
+
+    def test_themes_and_major_grid(self) -> None:
+        fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(7.0, 2.5))
+        ax1.scatter([1.2, 4.7, 8.3], [11.0, 27.5, 43.2])
+        tp.theme_capped(ax1, x_cont=True, y_cont=True, enclose="both", grid="both")
+        xb = ax1.spines["bottom"].get_bounds()
+        yb = ax1.spines["left"].get_bounds()
+        self.assertLessEqual(xb[0], 1.2)
+        self.assertGreaterEqual(xb[1], 8.3)
+        self.assertLessEqual(yb[0], 11.0)
+        self.assertGreaterEqual(yb[1], 43.2)
+
+        ax2.plot([0, 1, 2], [0, 2, 1], label="line")
+        ax2.legend()
+        tp.theme_this(ax2)
+        tp.major_grid(ax2, grid_major=True)
+        tp.no_legend(ax2)
+        tp.no_x_text(ax2)
+        tp.no_y_text(ax2)
+        self.assertIsNone(ax2.get_legend())
+        self.assertTrue(ax2.spines["top"].get_visible())
+
+        ax3.scatter([0, 1], [0, 1])
+        tp.theme_blank(ax3, xlab="UMAP 1", ylab="UMAP 2")
+        for sp in ax3.spines.values():
+            self.assertFalse(sp.get_visible())
+        tp.no_margin(ax3)
+        plt.close(fig)
+
+    def test_publication_invert_and_arial_pdf(self) -> None:
+        fig = tp.figure_preset("overview")
+        ax = fig.add_subplot(111)
+        ax.plot([0, 1, 2], [1, 3, 2], color=tp.palette_colors(1, palette="Chinese")[0])
+        ax.set_xlabel("X value")
+        ax.set_ylabel("Y value")
+        tp.theme_capped(ax, grid="y", enclose="both")
+        tp.style_patchwork(fig, tag_levels="a")
+
+        extracted = tp.get_colors(fig)
+        self.assertTrue(any(r["color"] == "#1772B4" for r in extracted))
+
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "demo_fig"
+            res = tp.save_figure(fig, out, formats=("pdf", "png", "svg"), check_fonts=True)
+            self.assertTrue(out.with_suffix(".pdf").is_file())
+            self.assertTrue(out.with_suffix(".png").is_file())
+            self.assertTrue(out.with_suffix(".svg").is_file())
+            self.assertTrue(res["font_audit"]["ok"])
+
+            dark_png = tp.invert_png(out.with_suffix(".png"), quiet=True)
+            self.assertTrue(dark_png.is_file())
+            dark_svg = tp.invert_svg(out.with_suffix(".svg"), quiet=True)
+            self.assertTrue(Path(dark_svg).is_file())
+
+            mapped = tp.invert_svg(
+                out.with_suffix(".svg"),
+                color_map={"#ffffff": "#212529"},
+                return_string=True,
+                quiet=True,
+            )
+            self.assertIn("#212529", mapped)
+
+            batch = tp.invert_figures(Path(td), output_dir=Path(td) / "dark_batch", quiet=True)
+            self.assertEqual(len(batch), 2)
+
+    def test_utils(self) -> None:
+        self.assertEqual(tp.to_percent(0.1234), "12.3%")
+        z = tp.standardise(np.array([[1.0, 2.0, 3.0]]))
+        self.assertAlmostEqual(float(np.mean(z)), 0.0)
+        lo, hi = tp.clip_symmetric_range([-2.0, 0.5, 4.0], quantile=1.0)
+        self.assertEqual((lo, hi), (-4.0, 4.0))
+        p, wlo, whi = tp.wilson_ci(15, 20)
+        self.assertAlmostEqual(p, 0.75)
+        self.assertLess(wlo, p)
+        self.assertGreater(whi, p)
+        self.assertEqual(tp.p_stars(1e-4), "***")
+        self.assertEqual(tp.fmt_p(0.0023), "0.0023")
+
+
+if __name__ == "__main__":
+    unittest.main()
