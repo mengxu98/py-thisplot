@@ -248,7 +248,15 @@ def verify_pdf_fonts(
 ) -> Dict[str, object]:
     exe = shutil.which("pdffonts")
     if exe is None:
-        return {"ok": True, "skipped": True, "reason": "pdffonts not installed", "fonts": [], "non_arial": []}
+        return {
+            "status": "unchecked",
+            "ok": False,
+            "skipped": True,
+            "reason": "pdffonts not installed; PDF font compliance was not checked",
+            "has_arial": False,
+            "fonts": [],
+            "non_arial": [],
+        }
     proc = subprocess.run([exe, str(pdf_path)], capture_output=True, text=True, check=True)
     fonts: List[str] = []
     for line in proc.stdout.splitlines()[2:]:
@@ -268,12 +276,34 @@ def verify_pdf_fonts(
             continue
         non_arial.append(name)
 
+    if non_arial:
+        return {
+            "status": "failed",
+            "ok": False,
+            "skipped": False,
+            "reason": f"Non-Arial or fallback fonts detected: {', '.join(non_arial)}",
+            "has_arial": has_arial,
+            "fonts": fonts,
+            "non_arial": non_arial,
+        }
+    if fonts and not has_arial:
+        return {
+            "status": "failed",
+            "ok": False,
+            "skipped": False,
+            "reason": "No embedded Arial font detected in PDF",
+            "has_arial": False,
+            "fonts": fonts,
+            "non_arial": [],
+        }
     return {
-        "ok": (len(non_arial) == 0) and (has_arial or len(fonts) == 0),
+        "status": "passed",
+        "ok": True,
         "skipped": False,
+        "reason": "",
         "has_arial": has_arial,
         "fonts": fonts,
-        "non_arial": non_arial,
+        "non_arial": [],
     }
 
 

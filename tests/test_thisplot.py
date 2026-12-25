@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import matplotlib
 matplotlib.use("Agg")
@@ -10,6 +13,20 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import thisplot as tp
+
+
+_PDFFONTS_ARIAL = (
+    "name                                 type              encoding         emb sub uni object ID\n"
+    "------------------------------------ ----------------- ---------------- --- --- --- ---------\n"
+    "ABCDEF+ArialMT                       TrueType          WinAnsi          yes yes yes      8  0\n"
+    "GHIJKL+STIXGeneral                   TrueType          WinAnsi          yes yes yes     12  0\n"
+)
+
+_PDFFONTS_FALLBACK = (
+    "name                                 type              encoding         emb sub uni object ID\n"
+    "------------------------------------ ----------------- ---------------- --- --- --- ---------\n"
+    "ABCDEF+DejaVuSans                    TrueType          WinAnsi          yes yes yes      8  0\n"
+)
 
 
 class TestThisplot(unittest.TestCase):
@@ -135,7 +152,7 @@ class TestThisplot(unittest.TestCase):
         self.assertTrue(ax_barh.spines["bottom"].get_visible())
         plt.close(fig)
 
-    def test_publication_invert_and_arial_pdf(self) -> None:
+    def _make_demo_fig(self):
         fig = tp.figure_preset("overview")
         ax = fig.add_subplot(111)
         ax.plot([0, 1, 2], [1, 3, 2], color=tp.palette_colors(1, palette="Chinese")[0])
@@ -143,17 +160,20 @@ class TestThisplot(unittest.TestCase):
         ax.set_ylabel("Y value")
         tp.theme_capped(ax, grid="y", enclose="both")
         tp.style_patchwork(fig, tag_levels="a")
+        return fig
 
+    def test_ordinary_export_and_invert(self) -> None:
+        fig = self._make_demo_fig()
         extracted = tp.get_colors(fig)
         self.assertTrue(any(r["color"] == "#1772B4" for r in extracted))
 
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "demo_fig"
-            res = tp.save_figure(fig, out, formats=("pdf", "png", "svg"), check_fonts=True)
+            res = tp.save_figure(fig, out, formats=("pdf", "png", "svg"))
             self.assertTrue(out.with_suffix(".pdf").is_file())
             self.assertTrue(out.with_suffix(".png").is_file())
             self.assertTrue(out.with_suffix(".svg").is_file())
-            self.assertTrue(res["font_audit"]["ok"])
+            self.assertIsNone(res["font_audit"])
 
             dark_png = tp.invert_png(out.with_suffix(".png"), quiet=True)
             self.assertTrue(dark_png.is_file())
@@ -170,6 +190,57 @@ class TestThisplot(unittest.TestCase):
 
             batch = tp.invert_figures(Path(td), output_dir=Path(td) / "dark_batch", quiet=True)
             self.assertEqual(len(batch), 2)
+
+    def test_font_audit_unchecked_when_pdffonts_missing(self) -> None:
+        with mock.patch("thisplot.themes.shutil.which", return_value=None):
+            audit = tp.verify_pdf_fonts("dummy.pdf")
+            self.assertEqual(audit["status"], "unchecked")
+            self.assertFalse(audit["ok"])
+            self.assertTrue(audit["skipped"])
+
+            fig = self._make_demo_fig()
+            with tempfile.TemporaryDirectory() as td:
+                with self.assertRaisesRegex(RuntimeError, "unchecked"):
+                    tp.save_figure(fig, Path(td) / "unchecked_fig", formats=("pdf",), check_fonts=True)
+
+    def test_font_audit_failed_on_non_arial_fallback(self) -> None:
+        fake_proc = subprocess.CompletedProcess(["pdffonts", "dummy.pdf"], 0, stdout=_PDFFONTS_FALLBACK, stderr="")
+        with mock.patch("thisplot.themes.shutil.which", return_value="/usr/bin/pdffonts"), \
+             mock.patch("thisplot.themes.subprocess.run", return_value=fake_proc):
+            audit = tp.verify_pdf_fonts("dummy.pdf")
+            self.assertEqual(audit["status"], "failed")
+            self.assertFalse(audit["ok"])
+            self.assertFalse(audit["skipped"])
+            self.assertEqual(audit["non_arial"], ["ABCDEF+DejaVuSans"])
+
+            fig = self._make_demo_fig()
+            with tempfile.TemporaryDirectory() as td:
+                with self.assertRaisesRegex(RuntimeError, "failed"):
+                    tp.save_figure(fig, Path(td) / "fallback_fig", formats=("pdf",), check_fonts=True)
+
+    def test_font_audit_passed_on_embedded_arial_mock(self) -> None:
+        fake_proc = subprocess.CompletedProcess(["pdffonts", "dummy.pdf"], 0, stdout=_PDFFONTS_ARIAL, stderr="")
+        with mock.patch("thisplot.themes.shutil.which", return_value="/usr/bin/pdffonts"), \
+             mock.patch("thisplot.themes.subprocess.run", return_value=fake_proc):
+            audit = tp.verify_pdf_fonts("dummy.pdf")
+            self.assertEqual(audit["status"], "passed")
+            self.assertTrue(audit["ok"])
+            self.assertFalse(audit["skipped"])
+            self.assertTrue(audit["has_arial"])
+            self.assertEqual(audit["non_arial"], [])
+
+    @unittest.skipUnless(
+        bool(tp.register_arial()) and shutil.which("pdffonts") is not None,
+        "Requires authentic Arial TrueType fonts and pdffonts",
+    )
+    def test_font_audit_real_embedded_arial_pdf(self) -> None:
+        fig = self._make_demo_fig()
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "arial_fig"
+            res = tp.save_figure(fig, out, formats=("pdf",), check_fonts=True)
+            self.assertEqual(res["font_audit"]["status"], "passed")
+            self.assertTrue(res["font_audit"]["ok"])
+            self.assertTrue(res["font_audit"]["has_arial"])
 
     def test_utils(self) -> None:
         self.assertEqual(tp.to_percent(0.1234), "12.3%")

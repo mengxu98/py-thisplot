@@ -283,11 +283,19 @@ def save_figure(
         plt.close(fig)
 
     font_audit = None
-    if check_fonts and "pdf" in written:
-        font_audit = verify_pdf_fonts(written["pdf"], allow_math=allow_math_fonts)
-        if not font_audit["ok"]:
+    if check_fonts:
+        if "pdf" not in written:
             raise RuntimeError(
-                f"Non-Arial fonts detected in {written['pdf']}: {font_audit['non_arial']}"
+                "PDF font audit unchecked: 'pdf' was not included in formats"
+            )
+        font_audit = verify_pdf_fonts(written["pdf"], allow_math=allow_math_fonts)
+        if font_audit["status"] == "unchecked":
+            raise RuntimeError(
+                f"PDF font audit unchecked for {written['pdf']}: {font_audit['reason']}"
+            )
+        if font_audit["status"] != "passed":
+            raise RuntimeError(
+                f"PDF font audit failed for {written['pdf']}: {font_audit['reason']}"
             )
 
     return {"files": written, "font_audit": font_audit}
