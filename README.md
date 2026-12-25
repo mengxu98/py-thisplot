@@ -1,5 +1,7 @@
 # py-thisplot
 
+[![Python Check](https://github.com/mengxu98/py-thisplot/actions/workflows/python-check.yaml/badge.svg)](https://github.com/mengxu98/py-thisplot/actions/workflows/python-check.yaml)
+
 Python / Matplotlib companion to [thisplot](https://github.com/mengxu98/thisplot) for publication-ready Slate `theme_capped` axes, Arial typography, Chinese traditional colors, dark-mode figure inversion, and vector/raster export.
 
 ## Installation
