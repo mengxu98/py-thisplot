@@ -116,6 +116,11 @@ class TestThisplot(unittest.TestCase):
         tp.theme_blank(ax3, xlab="UMAP 1", ylab="UMAP 2")
         for sp in ax3.spines.values():
             self.assertFalse(sp.get_visible())
+        arrows = [p for p in ax3.patches if p.__class__.__name__ == "FancyArrowPatch"]
+        self.assertEqual(len(arrows), 2)
+        for arr in arrows:
+            self.assertEqual(arr.shrinkA, 0.0)
+            self.assertEqual(arr.shrinkB, 0.0)
         tp.no_margin(ax3)
         plt.close(fig)
 
@@ -151,6 +156,57 @@ class TestThisplot(unittest.TestCase):
         self.assertFalse(ax_barh.spines["left"].get_visible())
         self.assertTrue(ax_barh.spines["bottom"].get_visible())
         plt.close(fig)
+
+    def test_default_enclose_matches_r_thisplot(self) -> None:
+        # theme_capped() encloses unconfigured linear axes by default and respects manual limits
+        fig, (ax_auto, ax_man, ax_cap) = plt.subplots(1, 3, figsize=(8.0, 2.5))
+        ax_auto.plot([0.08, 2.21], [0.11, 0.50])
+        tp.theme_capped(ax_auto)
+        xb = ax_auto.spines["bottom"].get_bounds()
+        yb = ax_auto.spines["left"].get_bounds()
+        self.assertLessEqual(xb[0], 0.08)
+        self.assertGreaterEqual(xb[1], 2.21)
+        self.assertLessEqual(yb[0], 0.11)
+        self.assertGreaterEqual(yb[1], 0.50)
+
+        ax_man.plot([0.08, 2.21], [0.11, 0.50])
+        ax_man.set_ylim(0.15, 0.45)
+        ax_man.set_yticks([0.15, 0.30, 0.45])
+        tp.theme_capped(ax_man)
+        # x was unconfigured -> enclosed; y was manual -> preserved
+        self.assertGreaterEqual(ax_man.spines["bottom"].get_bounds()[1], 2.21)
+        self.assertEqual(ax_man.spines["left"].get_bounds(), (0.15, 0.45))
+
+        ax_cap.plot([0.08, 2.21], [0.11, 0.50])
+        tp.cap_figure_axes(fig)
+        self.assertLessEqual(ax_cap.spines["bottom"].get_bounds()[0], 0.08)
+        self.assertGreaterEqual(ax_cap.spines["bottom"].get_bounds()[1], 2.21)
+        self.assertLessEqual(ax_cap.spines["left"].get_bounds()[0], 0.11)
+        self.assertGreaterEqual(ax_cap.spines["left"].get_bounds()[1], 0.50)
+        plt.close(fig)
+
+    def test_theme_blank_square_arrows_and_bar_zero_baseline(self) -> None:
+        fig = plt.figure(figsize=(6.0, 2.0))
+        ax = fig.add_axes([0.1, 0.1, 0.8, 0.8])
+        ax.scatter([0, 1], [0, 1])
+        tp.theme_blank(ax, xlen_npc=0.2, ylen_npc=0.2)
+        arrows = [p for p in ax.patches if p.__class__.__name__ == "FancyArrowPatch"]
+        self.assertEqual(len(arrows), 2)
+        pos = ax.get_position()
+        fw, fh = fig.get_size_inches()
+        pw, ph = pos.width * fw, pos.height * fh
+        x_end = arrows[0]._posA_posB[1]
+        y_end = arrows[1]._posA_posB[1]
+        phys_dx = (x_end[0] - 0.02) * pw
+        phys_dy = (y_end[1] - 0.02) * ph
+        self.assertAlmostEqual(phys_dx, phys_dy, places=5)
+        plt.close(fig)
+
+        fig2, ax2 = plt.subplots(figsize=(3.0, 2.5))
+        ax2.bar(["A", "B"], [0.3, 0.65])
+        tp.theme_capped(ax2, x_cont=False, y_cont=True, y_ticks=[0.0, 0.25, 0.50, 0.75])
+        self.assertEqual(ax2.get_ylim()[0], 0.0)
+        plt.close(fig2)
 
     def _make_demo_fig(self):
         fig = tp.figure_preset("overview")

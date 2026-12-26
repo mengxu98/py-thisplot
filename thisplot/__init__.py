@@ -64,7 +64,7 @@ from .utils import (
 )
 from .visual_colors import ColorSwatchHTML, visual_colors
 
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 
 __all__ = [
     "__version__",
