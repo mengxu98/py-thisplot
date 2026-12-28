@@ -10,7 +10,14 @@ import matplotlib.image as mpimg
 
 from .invert_png import _invert_pixels
 
-_COLOR_ATTRS = {"fill", "stroke", "color", "stop-color", "flood-color", "lighting-color"}
+_COLOR_ATTRS = {
+    "fill",
+    "stroke",
+    "color",
+    "stop-color",
+    "flood-color",
+    "lighting-color",
+}
 _HEX_RE = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 _TOKEN_RE = re.compile(
     r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|"
@@ -18,14 +25,16 @@ _TOKEN_RE = re.compile(
 )
 _TAG_RE = re.compile(r"<([A-Za-z_][\w.:-]*)((?:\"[^\"]*\"|'[^']*'|[^'\">])*)>")
 _ATTR_RE = re.compile(r"([A-Za-z_:][\w.:-]*)(\s*=\s*)(\"[^\"]*\"|'[^']*')")
-_STYLE_TAG_RE = re.compile(r"(<style\b[^>]*>)(.*?)(</style\s*>)", re.IGNORECASE | re.DOTALL)
+_STYLE_TAG_RE = re.compile(
+    r"(<style\b[^>]*>)(.*?)(</style\s*>)", re.IGNORECASE | re.DOTALL
+)
 _PNG_B64_RE = re.compile(r"(data:image/png;base64,)([A-Za-z0-9+/=\s]+)", re.IGNORECASE)
 
 
 def _norm_hex(h: str) -> str:
     s = h.strip().lower()
     if len(s) == 4:
-        return f"#{s[1]*2}{s[2]*2}{s[3]*2}"
+        return f"#{s[1] * 2}{s[2] * 2}{s[3] * 2}"
     return s
 
 

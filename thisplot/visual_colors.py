@@ -58,7 +58,9 @@ def visual_colors(
     if not cols:
         raise ValueError("No colors provided")
     if label_mode not in ("auto", "chinese", "pinyin", "rgb", "hex"):
-        raise ValueError("label_mode must be one of 'auto', 'chinese', 'pinyin', 'rgb', 'hex'")
+        raise ValueError(
+            "label_mode must be one of 'auto', 'chinese', 'pinyin', 'rgb', 'hex'"
+        )
 
     if names is None:
         labels = list(cols)

@@ -32,7 +32,9 @@ def resolve_dimensions(
     base_w, base_h = PRESETS["double"]
     if preset is not None:
         if preset not in PRESETS:
-            raise ValueError(f"Unknown preset {preset!r}; choose one of {tuple(PRESETS)}")
+            raise ValueError(
+                f"Unknown preset {preset!r}; choose one of {tuple(PRESETS)}"
+            )
         base_w, base_h = PRESETS[preset]
 
     out_w = base_w if width is None else float(width) / factor
@@ -52,7 +54,9 @@ def figure_preset(
     facecolor: str = "white",
     **kwargs,
 ) -> Figure:
-    w_in, h_in = resolve_dimensions(preset=preset, width=width, height=height, units=units)
+    w_in, h_in = resolve_dimensions(
+        preset=preset, width=width, height=height, units=units
+    )
     return plt.figure(figsize=(w_in, h_in), dpi=dpi, facecolor=facecolor, **kwargs)
 
 
@@ -100,36 +104,90 @@ def add_fig_label(
 ) -> Text:
     tok = theme_tokens(palette)
     ink = color or tok["ink"]
-    t = fig.text(x, y, letter, fontsize=fontsize, fontweight=fontweight, va=va, ha="left", color=ink)
+    t = fig.text(
+        x,
+        y,
+        letter,
+        fontsize=fontsize,
+        fontweight=fontweight,
+        va=va,
+        ha="left",
+        color=ink,
+    )
     if title:
-        fig.text(x + dx, y, title, fontsize=title_size, fontweight="normal", va=va, ha="left", color=ink)
+        fig.text(
+            x + dx,
+            y,
+            title,
+            fontsize=title_size,
+            fontweight="normal",
+            va=va,
+            ha="left",
+            color=ink,
+        )
     return t
 
 
 def place_legend(
     target: Union[Axes, Figure],
     *,
-    position: str = "bottom",
+    position: str = "right",
     ncol: Optional[int] = None,
     offset: Optional[float] = None,
     fontsize: float = 6.0,
     handles=None,
     labels=None,
+    swatch: Optional[bool] = None,
     **kwargs,
 ):
+    from matplotlib.container import BarContainer
+    from matplotlib.patches import Patch
+
     pos = position.lower()
     if pos not in ("bottom", "right"):
-        raise ValueError("position must be 'bottom' or 'right' to avoid crowding panel letters above plots.")
+        raise ValueError(
+            "position must be 'bottom' or 'right' to avoid crowding panel letters above plots."
+        )
 
-    leg_kwargs = dict(frameon=False, fontsize=fontsize, handlelength=1.1, handletextpad=0.4)
+    # Auto-detect bar/box patch handles for compact square-ish swatches
+    if swatch is None:
+        check_h = handles
+        if check_h is None and isinstance(target, Axes):
+            check_h, _ = target.get_legend_handles_labels()
+        swatch = bool(check_h) and all(
+            isinstance(h, (Patch, BarContainer)) for h in check_h
+        )
+
+    if swatch:
+        leg_kwargs = dict(
+            frameon=False,
+            fontsize=fontsize,
+            handlelength=0.70,
+            handleheight=0.60,
+            handletextpad=0.32,
+        )
+    else:
+        leg_kwargs = dict(
+            frameon=False,
+            fontsize=fontsize,
+            handlelength=1.0,
+            markerscale=0.78,
+            handletextpad=0.32,
+        )
     if pos == "bottom":
         off = -0.20 if offset is None else offset
-        leg_kwargs.update(loc="upper center", bbox_to_anchor=(0.50, off), columnspacing=0.85)
+        leg_kwargs.update(
+            loc="upper center", bbox_to_anchor=(0.50, off), columnspacing=0.75
+        )
         if ncol is not None:
             leg_kwargs["ncol"] = ncol
     else:
         off = 1.02 if offset is None else offset
-        leg_kwargs.update(loc="center left", bbox_to_anchor=(off, 0.50), ncol=1 if ncol is None else ncol)
+        leg_kwargs.update(
+            loc="center left",
+            bbox_to_anchor=(off, 0.50),
+            ncol=1 if ncol is None else ncol,
+        )
 
     leg_kwargs.update(kwargs)
     if handles is not None and labels is not None:
@@ -137,6 +195,93 @@ def place_legend(
     if handles is not None:
         return target.legend(handles=handles, **leg_kwargs)
     return target.legend(**leg_kwargs)
+
+
+def plot_colorbar(
+    mappable,
+    *,
+    fig: Optional[Figure] = None,
+    cax: Optional[Axes] = None,
+    ax: Optional[Axes] = None,
+    horizontal: bool = False,
+    rect: Optional[Sequence[float]] = None,
+    width_mm: Optional[float] = None,
+    height_mm: Optional[float] = None,
+    ticks: Optional[Sequence[float]] = None,
+    ticklabels: Optional[Sequence[str]] = None,
+    label: Optional[str] = None,
+    fontsize: float = 5.95,
+    frame_color: str = "#8c8c8c",
+    frame_linewidth: float = 0.45,
+    tick_length: float = 1.8,
+    labelpad: float = 1.2,
+    palette: str = "slate",
+    **kwargs,
+):
+    """Create a standardized framed colorbar matching R thisplot::plot_colorbar()."""
+    tok = theme_tokens(palette)
+    if fig is None:
+        if cax is not None:
+            fig = cax.figure
+        elif ax is not None:
+            fig = ax.figure
+        else:
+            fig = plt.gcf()
+
+    w_mm = (36.0 if horizontal else 4.0) if width_mm is None else float(width_mm)
+    h_mm = (4.0 if horizontal else 20.0) if height_mm is None else float(height_mm)
+    fw_in, fh_in = fig.get_size_inches()
+    w_fig = (w_mm / 25.4) / max(float(fw_in), 1e-6)
+    h_fig = (h_mm / 25.4) / max(float(fh_in), 1e-6)
+
+    if cax is None:
+        if rect is not None:
+            x0, y0 = float(rect[0]), float(rect[1])
+            rw = float(rect[2]) if len(rect) > 2 else w_fig
+            rh = float(rect[3]) if len(rect) > 3 else h_fig
+            cax = fig.add_axes([x0, y0, rw, rh])
+        elif ax is not None:
+            pos = ax.get_position()
+            if horizontal:
+                x0 = pos.x0 + 0.5 * (pos.width - w_fig)
+                y0 = max(0.01, pos.y0 - h_fig - 0.045)
+            else:
+                x0 = min(0.96 - w_fig, pos.x1 + 0.014)
+                y0 = pos.y0 + 0.5 * (pos.height - h_fig)
+            cax = fig.add_axes([x0, y0, w_fig, h_fig])
+        else:
+            raise ValueError("Provide cax, rect, or ax to place the colorbar.")
+
+    cb = fig.colorbar(
+        mappable,
+        cax=cax,
+        orientation="horizontal" if horizontal else "vertical",
+        ticks=ticks,
+        **kwargs,
+    )
+    cb.outline.set_edgecolor(frame_color)
+    cb.outline.set_linewidth(frame_linewidth)
+    cb.ax.tick_params(
+        labelsize=fontsize,
+        length=tick_length,
+        width=frame_linewidth,
+        color=frame_color,
+        labelcolor=tok["ink"],
+        pad=1.2,
+    )
+    if ticklabels is not None:
+        if horizontal:
+            cb.ax.set_xticklabels(ticklabels, fontsize=fontsize)
+        else:
+            cb.ax.set_yticklabels(ticklabels, fontsize=fontsize)
+    if label:
+        if horizontal:
+            cb.set_label(label, fontsize=fontsize, color=tok["ink"], labelpad=labelpad)
+        else:
+            cb.ax.set_title(
+                label, fontsize=fontsize, color=tok["ink"], loc="left", pad=3.0
+            )
+    return cb
 
 
 def _format_tag(idx: int, tag_levels: str, prefix: str, suffix: str) -> str:
@@ -164,7 +309,7 @@ def style_patchwork(
     tag_x: float = -0.14,
     tag_y: float = 1.05,
     collect_guides: bool = False,
-    legend_position: str = "bottom",
+    legend_position: str = "right",
     legend_ncol: Optional[int] = None,
     legend_fontsize: float = 6.0,
     preset: Optional[str] = None,
@@ -177,13 +322,19 @@ def style_patchwork(
     fig.patch.set_facecolor("white")
 
     if preset is not None or width is not None or height is not None:
-        w_in, h_in = resolve_dimensions(preset=preset, width=width, height=height, units=units)
+        w_in, h_in = resolve_dimensions(
+            preset=preset, width=width, height=height, units=units
+        )
         fig.set_size_inches(w_in, h_in, forward=True)
 
     target_axes: List[Axes] = (
         list(axes)
         if axes is not None
-        else [ax for ax in fig.axes if getattr(ax, "_colorbar", None) is None and ax.get_label() != "<colorbar>"]
+        else [
+            ax
+            for ax in fig.axes
+            if getattr(ax, "_colorbar", None) is None and ax.get_label() != "<colorbar>"
+        ]
     )
 
     if tag_levels is not None:
@@ -202,8 +353,8 @@ def style_patchwork(
     if collect_guides and legend_position != "none":
         seen: Dict[str, object] = {}
         for ax in target_axes:
-            h, l = ax.get_legend_handles_labels()
-            for hi, li in zip(h, l):
+            handles_ax, labels_ax = ax.get_legend_handles_labels()
+            for hi, li in zip(handles_ax, labels_ax):
                 if li and not li.startswith("_") and li not in seen:
                     seen[li] = hi
             leg = ax.get_legend()
@@ -254,7 +405,9 @@ def save_figure(
     allow_math_fonts: bool = True,
 ) -> Dict[str, object]:
     if preset is not None or width is not None or height is not None:
-        w_in, h_in = resolve_dimensions(preset=preset, width=width, height=height, units=units)
+        w_in, h_in = resolve_dimensions(
+            preset=preset, width=width, height=height, units=units
+        )
         fig.set_size_inches(w_in, h_in, forward=True)
 
     stem = Path(filename)
@@ -272,7 +425,9 @@ def save_figure(
         ext = fmt.lower().lstrip(".")
         out_path = stem.with_suffix(f".{ext}")
         if (not overwrite) and out_path.exists():
-            raise FileExistsError(f"File already exists and overwrite=False: {out_path}")
+            raise FileExistsError(
+                f"File already exists and overwrite=False: {out_path}"
+            )
         if ext in ("png", "tiff", "tif", "jpg", "jpeg"):
             fig.savefig(out_path, format=ext, dpi=dpi, **save_kwargs)
         else:

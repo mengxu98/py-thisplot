@@ -94,7 +94,11 @@ def get_colors(
                     if hx in seen:
                         continue
                     seen.add(hx)
-                    rec = dict(by_hex.get(hx, {"hex": hx, "name": hx, "name_ch": hx, "rgb": ""}))
+                    rec = dict(
+                        by_hex.get(
+                            hx, {"hex": hx, "name": hx, "name_ch": hx, "rgb": ""}
+                        )
+                    )
                     rec["palettes"] = ", ".join(pal_membership.get(hx, []))
                     out.append(rec)
             return out
@@ -133,7 +137,18 @@ def get_colors(
         if qs in active_pals:
             for c in active_pals[qs]:
                 hx = str(c).upper()
-                rec = by_hex.get(hx, {"num": None, "name": hx, "name_ch": hx, "rgb": "", "hex": hx, "category": "", "category_ch": ""})
+                rec = by_hex.get(
+                    hx,
+                    {
+                        "num": None,
+                        "name": hx,
+                        "name_ch": hx,
+                        "rgb": "",
+                        "hex": hx,
+                        "category": "",
+                        "category_ch": "",
+                    },
+                )
                 _append(rec)
             continue
         ql = qs.lower()

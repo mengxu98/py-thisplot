@@ -67,7 +67,9 @@ _DEFAULT_FONT_DIRS: Tuple[Path, ...] = (
     Path("/usr/share/fonts/truetype"),
 )
 
-_NUM_TICK_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?(?:[%kKmM])?$")
+_NUM_TICK_RE = re.compile(
+    r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?(?:[%kKmM])?$"
+)
 
 
 def theme_tokens(palette: str = "slate") -> Dict[str, str]:
@@ -78,7 +80,9 @@ def theme_tokens(palette: str = "slate") -> Dict[str, str]:
         return dict(R_SLATE)
     if key == "black":
         return dict(BLACK_TOKENS)
-    raise ValueError(f"Unknown theme palette {palette!r}; choose 'slate', 'r_slate', or 'black'.")
+    raise ValueError(
+        f"Unknown theme palette {palette!r}; choose 'slate', 'r_slate', or 'black'."
+    )
 
 
 def register_arial(
@@ -257,7 +261,9 @@ def verify_pdf_fonts(
             "fonts": [],
             "non_arial": [],
         }
-    proc = subprocess.run([exe, str(pdf_path)], capture_output=True, text=True, check=True)
+    proc = subprocess.run(
+        [exe, str(pdf_path)], capture_output=True, text=True, check=True
+    )
     fonts: List[str] = []
     for line in proc.stdout.splitlines()[2:]:
         parts = line.split()
@@ -307,7 +313,9 @@ def verify_pdf_fonts(
     }
 
 
-def _normalize_axis_mode(value: Union[bool, str, None], allowed: Tuple[str, ...], name: str) -> str:
+def _normalize_axis_mode(
+    value: Union[bool, str, None], allowed: Tuple[str, ...], name: str
+) -> str:
     if value is None or value is False:
         return "none"
     if value is True:
@@ -316,7 +324,9 @@ def _normalize_axis_mode(value: Union[bool, str, None], allowed: Tuple[str, ...]
         v = value.lower()
         if v in allowed:
             return v
-    raise ValueError(f"{name} must be a bool, None, or one of {allowed}; got {value!r}.")
+    raise ValueError(
+        f"{name} must be a bool, None, or one of {allowed}; got {value!r}."
+    )
 
 
 def _pretty_enclosing_ticks(lo: float, hi: float, n_breaks: int = 5) -> np.ndarray:
@@ -340,8 +350,102 @@ def _pretty_enclosing_ticks(lo: float, hi: float, n_breaks: int = 5) -> np.ndarr
 
 def _is_manual_axis(ax: Axes, which: str) -> bool:
     if which == "x":
-        return (not ax.get_autoscalex_on()) or isinstance(ax.xaxis.get_major_locator(), FixedLocator)
-    return (not ax.get_autoscaley_on()) or isinstance(ax.yaxis.get_major_locator(), FixedLocator)
+        return (not ax.get_autoscalex_on()) or isinstance(
+            ax.xaxis.get_major_locator(), FixedLocator
+        )
+    return (not ax.get_autoscaley_on()) or isinstance(
+        ax.yaxis.get_major_locator(), FixedLocator
+    )
+
+
+def _enclose_one_axis(
+    ax: Axes,
+    which: str,
+    n_breaks: int,
+    pad_frac: float,
+    respect_manual: bool,
+) -> None:
+    is_x = which == "x"
+    scale = ax.get_xscale() if is_x else ax.get_yscale()
+    if scale != "linear":
+        return
+    locator = ax.xaxis.get_major_locator() if is_x else ax.yaxis.get_major_locator()
+    if respect_manual and isinstance(locator, FixedLocator):
+        return
+
+    manual_lim = (not ax.get_autoscalex_on()) if is_x else (not ax.get_autoscaley_on())
+    has_data = ax.has_data()
+    if is_x:
+        d_lo, d_hi = (
+            (float(ax.dataLim.x0), float(ax.dataLim.x1)) if has_data else ax.get_xlim()
+        )
+        cur_lo, cur_hi = ax.get_xlim()
+        inverted = ax.xaxis_inverted()
+    else:
+        d_lo, d_hi = (
+            (float(ax.dataLim.y0), float(ax.dataLim.y1)) if has_data else ax.get_ylim()
+        )
+        cur_lo, cur_hi = ax.get_ylim()
+        inverted = ax.yaxis_inverted()
+
+    if not (np.isfinite(d_lo) and np.isfinite(d_hi) and d_hi > d_lo):
+        return
+    a_cur, b_cur = (cur_lo, cur_hi) if cur_lo <= cur_hi else (cur_hi, cur_lo)
+
+    # Even when xlim/ylim was set manually (without FixedLocator ticks), ensure
+    # the major ticks used for spine capping strictly enclose the plotted data span.
+    if respect_manual and manual_lim:
+        cur_ticks = np.asarray(
+            ax.get_xticks() if is_x else ax.get_yticks(), dtype=float
+        )
+        vis = _visible_ticks(cur_ticks, cur_lo, cur_hi, False)
+        eps = 1e-6 * max(d_hi - d_lo, 1.0)
+        if (
+            vis.size >= 2
+            and float(vis.min()) <= d_lo + eps
+            and float(vis.max()) >= d_hi - eps
+        ):
+            return
+        ticks = _pretty_enclosing_ticks(d_lo, d_hi, n_breaks=n_breaks)
+        if ticks.size < 2:
+            return
+        span = float(ticks[-1] - ticks[0])
+        pad_lo = (
+            0.0
+            if (d_lo >= 0.0 and ticks[0] == 0.0 and len(ax.patches) > 0)
+            else pad_frac * span
+        )
+        pad_hi = pad_frac * span
+        new_lo = min(a_cur, float(ticks[0]) - pad_lo)
+        new_hi = max(b_cur, float(ticks[-1]) + pad_hi)
+        if is_x:
+            ax.set_xticks(ticks)
+            ax.set_xlim(new_hi, new_lo) if inverted else ax.set_xlim(new_lo, new_hi)
+        else:
+            ax.set_yticks(ticks)
+            ax.set_ylim(new_hi, new_lo) if inverted else ax.set_ylim(new_lo, new_hi)
+        return
+
+    ticks = _pretty_enclosing_ticks(d_lo, d_hi, n_breaks=n_breaks)
+    if ticks.size < 2:
+        return
+    span = float(ticks[-1] - ticks[0])
+    pad_lo = (
+        0.0
+        if (d_lo >= 0.0 and ticks[0] == 0.0 and len(ax.patches) > 0)
+        else pad_frac * span
+    )
+    pad_hi = pad_frac * span
+    if is_x:
+        ax.set_xticks(ticks)
+        ax.set_xlim(ticks[-1] + pad_hi, ticks[0] - pad_lo) if inverted else ax.set_xlim(
+            ticks[0] - pad_lo, ticks[-1] + pad_hi
+        )
+    else:
+        ax.set_yticks(ticks)
+        ax.set_ylim(ticks[-1] + pad_hi, ticks[0] - pad_lo) if inverted else ax.set_ylim(
+            ticks[0] - pad_lo, ticks[-1] + pad_hi
+        )
 
 
 def enclose_limits(
@@ -354,38 +458,14 @@ def enclose_limits(
     mode = _normalize_axis_mode(axis, ("both", "x", "y", "none"), "axis")
     if mode == "none":
         return ax
-
-    has_data = ax.has_data()
-    if mode in ("both", "x") and ax.get_xscale() == "linear" and (not respect_manual or not _is_manual_axis(ax, "x")):
-        lo, hi = (float(ax.dataLim.x0), float(ax.dataLim.x1)) if has_data else ax.get_xlim()
-        if np.isfinite(lo) and np.isfinite(hi) and hi > lo:
-            inverted = ax.xaxis_inverted()
-            ticks = _pretty_enclosing_ticks(lo, hi, n_breaks=n_breaks)
-            if ticks.size >= 2:
-                span = float(ticks[-1] - ticks[0])
-                pad_lo = 0.0 if (lo >= 0.0 and ticks[0] == 0.0 and len(ax.patches) > 0) else pad_frac * span
-                pad_hi = pad_frac * span
-                ax.set_xticks(ticks)
-                if inverted:
-                    ax.set_xlim(ticks[-1] + pad_hi, ticks[0] - pad_lo)
-                else:
-                    ax.set_xlim(ticks[0] - pad_lo, ticks[-1] + pad_hi)
-
-    if mode in ("both", "y") and ax.get_yscale() == "linear" and (not respect_manual or not _is_manual_axis(ax, "y")):
-        lo, hi = (float(ax.dataLim.y0), float(ax.dataLim.y1)) if has_data else ax.get_ylim()
-        if np.isfinite(lo) and np.isfinite(hi) and hi > lo:
-            inverted = ax.yaxis_inverted()
-            ticks = _pretty_enclosing_ticks(lo, hi, n_breaks=n_breaks)
-            if ticks.size >= 2:
-                span = float(ticks[-1] - ticks[0])
-                pad_lo = 0.0 if (lo >= 0.0 and ticks[0] == 0.0 and len(ax.patches) > 0) else pad_frac * span
-                pad_hi = pad_frac * span
-                ax.set_yticks(ticks)
-                if inverted:
-                    ax.set_ylim(ticks[-1] + pad_hi, ticks[0] - pad_lo)
-                else:
-                    ax.set_ylim(ticks[0] - pad_lo, ticks[-1] + pad_hi)
-
+    if mode in ("both", "x"):
+        _enclose_one_axis(
+            ax, "x", n_breaks=n_breaks, pad_frac=pad_frac, respect_manual=respect_manual
+        )
+    if mode in ("both", "y"):
+        _enclose_one_axis(
+            ax, "y", n_breaks=n_breaks, pad_frac=pad_frac, respect_manual=respect_manual
+        )
     return ax
 
 
@@ -411,7 +491,9 @@ def _apply_cap(spine, ticks: np.ndarray, lim: Tuple[float, float], cap: str) -> 
     elif cap == "upper":
         spine.set_bounds(a, hi_t)
     else:
-        raise ValueError(f"Unknown cap mode {cap!r}; choose 'both', 'lower', 'upper', or 'none'.")
+        raise ValueError(
+            f"Unknown cap mode {cap!r}; choose 'both', 'lower', 'upper', or 'none'."
+        )
 
 
 def theme_this(
@@ -486,11 +568,29 @@ def theme_capped(
         eff_x = enc_mode in ("both", "x") and x_cont and x_ticks is None
         eff_y = enc_mode in ("both", "y") and y_cont and y_ticks is None
         if eff_x and eff_y:
-            enclose_limits(ax, axis="both", n_breaks=n_breaks, pad_frac=pad_frac, respect_manual=respect_manual)
+            enclose_limits(
+                ax,
+                axis="both",
+                n_breaks=n_breaks,
+                pad_frac=pad_frac,
+                respect_manual=respect_manual,
+            )
         elif eff_x:
-            enclose_limits(ax, axis="x", n_breaks=n_breaks, pad_frac=pad_frac, respect_manual=respect_manual)
+            enclose_limits(
+                ax,
+                axis="x",
+                n_breaks=n_breaks,
+                pad_frac=pad_frac,
+                respect_manual=respect_manual,
+            )
         elif eff_y:
-            enclose_limits(ax, axis="y", n_breaks=n_breaks, pad_frac=pad_frac, respect_manual=respect_manual)
+            enclose_limits(
+                ax,
+                axis="y",
+                n_breaks=n_breaks,
+                pad_frac=pad_frac,
+                respect_manual=respect_manual,
+            )
 
     if x_ticks is not None:
         xt = np.asarray(x_ticks, dtype=float)
@@ -562,7 +662,14 @@ def theme_capped(
     if grid_mode != "none":
         ax.set_axisbelow(True)
         ax.grid(False)
-        ax.grid(True, axis=grid_mode, color=tok["grid"], linewidth=grid_linewidth, linestyle="-", zorder=0)
+        ax.grid(
+            True,
+            axis=grid_mode,
+            color=tok["grid"],
+            linewidth=grid_linewidth,
+            linestyle="-",
+            zorder=0,
+        )
     else:
         ax.grid(False)
 
@@ -579,7 +686,9 @@ def _is_numeric_labels(tick_labels) -> bool:
     texts = [t.get_text().strip() for t in tick_labels if t.get_text().strip()]
     if len(texts) < 2:
         return False
-    cleaned = [s.replace("\u2212", "-").replace("\u2013", "-").replace("$", "") for s in texts]
+    cleaned = [
+        s.replace("\u2212", "-").replace("\u2013", "-").replace("$", "") for s in texts
+    ]
     return all(_NUM_TICK_RE.match(s) for s in cleaned)
 
 
@@ -627,7 +736,13 @@ def cap_figure_axes(
 
         if ax.yaxis.get_ticks_position() == "right" and not ax.xaxis.get_visible():
             if enc_mode in ("both", "y") and ax.has_data():
-                enclose_limits(ax, axis="y", n_breaks=n_breaks, pad_frac=pad_frac, respect_manual=respect_manual)
+                enclose_limits(
+                    ax,
+                    axis="y",
+                    n_breaks=n_breaks,
+                    pad_frac=pad_frac,
+                    respect_manual=respect_manual,
+                )
             ax.spines["top"].set_visible(False)
             ax.spines["bottom"].set_visible(False)
             ax.spines["left"].set_visible(False)
@@ -640,7 +755,13 @@ def cap_figure_axes(
             )
             if rticks.size >= 2:
                 ax.spines["right"].set_bounds(float(rticks.min()), float(rticks.max()))
-            ax.tick_params(axis="y", which="major", length=tick_length, width=axis_linewidth, pad=tick_pad)
+            ax.tick_params(
+                axis="y",
+                which="major",
+                length=tick_length,
+                width=axis_linewidth,
+                pad=tick_pad,
+            )
             ax.tick_params(axis="y", which="minor", length=0)
             continue
 
@@ -658,7 +779,15 @@ def cap_figure_axes(
         has_x_lbls = any(t.get_text().strip() for t in ax.get_xticklabels())
         has_y_lbls = any(t.get_text().strip() for t in ax.get_yticklabels())
 
-        if hide_both_discrete and x_vis and y_vis and has_x_lbls and has_y_lbls and (not x_num) and (not y_num):
+        if (
+            hide_both_discrete
+            and x_vis
+            and y_vis
+            and has_x_lbls
+            and has_y_lbls
+            and (not x_num)
+            and (not y_num)
+        ):
             ax.spines["bottom"].set_visible(False)
             ax.spines["left"].set_visible(False)
             ax.tick_params(axis="both", which="both", length=0, pad=tick_pad + 0.3)
@@ -672,10 +801,22 @@ def cap_figure_axes(
                 else:
                     ax.spines["bottom"].set_color(acol)
                     ax.spines["bottom"].set_linewidth(axis_linewidth)
-                    ax.tick_params(axis="x", which="major", color=acol, length=0, pad=tick_pad + 0.4)
+                    ax.tick_params(
+                        axis="x",
+                        which="major",
+                        color=acol,
+                        length=0,
+                        pad=tick_pad + 0.4,
+                    )
             else:
                 if enc_mode in ("both", "x") and ax.has_data():
-                    enclose_limits(ax, axis="x", n_breaks=n_breaks, pad_frac=pad_frac, respect_manual=respect_manual)
+                    enclose_limits(
+                        ax,
+                        axis="x",
+                        n_breaks=n_breaks,
+                        pad_frac=pad_frac,
+                        respect_manual=respect_manual,
+                    )
                 ax.spines["bottom"].set_color(acol)
                 ax.spines["bottom"].set_linewidth(axis_linewidth)
                 xticks = _visible_ticks(
@@ -684,7 +825,9 @@ def cap_figure_axes(
                     ax.get_xscale() == "log",
                 )
                 if xticks.size >= 2:
-                    ax.spines["bottom"].set_bounds(float(xticks.min()), float(xticks.max()))
+                    ax.spines["bottom"].set_bounds(
+                        float(xticks.min()), float(xticks.max())
+                    )
                 ax.tick_params(
                     axis="x",
                     which="major",
@@ -704,17 +847,31 @@ def cap_figure_axes(
                 else:
                     ax.spines["left"].set_color(acol)
                     ax.spines["left"].set_linewidth(axis_linewidth)
-                    ax.tick_params(axis="y", which="major", color=acol, length=0, pad=tick_pad + 0.4)
+                    ax.tick_params(
+                        axis="y",
+                        which="major",
+                        color=acol,
+                        length=0,
+                        pad=tick_pad + 0.4,
+                    )
             else:
                 if enc_mode in ("both", "y") and ax.has_data():
-                    enclose_limits(ax, axis="y", n_breaks=n_breaks, pad_frac=pad_frac, respect_manual=respect_manual)
+                    enclose_limits(
+                        ax,
+                        axis="y",
+                        n_breaks=n_breaks,
+                        pad_frac=pad_frac,
+                        respect_manual=respect_manual,
+                    )
                 yticks = _visible_ticks(
                     np.asarray(ax.get_yticks(), dtype=float),
                     *ax.get_ylim(),
                     ax.get_yscale() == "log",
                 )
                 if yticks.size >= 2:
-                    ax.spines["left"].set_bounds(float(yticks.min()), float(yticks.max()))
+                    ax.spines["left"].set_bounds(
+                        float(yticks.min()), float(yticks.max())
+                    )
                 ax.spines["left"].set_linewidth(axis_linewidth)
                 y_lbl_color = ax.yaxis.label.get_color()
                 if (not preserve_colored_y) or (y_lbl_color in neutral_inks):
@@ -747,14 +904,27 @@ def cap_figure_axes(
             if rticks.size >= 2:
                 ax.spines["right"].set_bounds(float(rticks.min()), float(rticks.max()))
             ax.spines["right"].set_linewidth(axis_linewidth)
-            ax.tick_params(axis="y", which="major", length=tick_length, width=axis_linewidth, pad=tick_pad)
+            ax.tick_params(
+                axis="y",
+                which="major",
+                length=tick_length,
+                width=axis_linewidth,
+                pad=tick_pad,
+            )
             if ax.get_yscale() == "log":
                 ax.tick_params(axis="y", which="minor", length=0)
 
         if grid_mode != "none":
             ax.set_axisbelow(True)
             ax.grid(False)
-            ax.grid(True, axis=grid_mode, color=tok["grid"], linewidth=grid_linewidth, linestyle="-", zorder=0)
+            ax.grid(
+                True,
+                axis=grid_mode,
+                color=tok["grid"],
+                linewidth=grid_linewidth,
+                linestyle="-",
+                zorder=0,
+            )
     return fig
 
 

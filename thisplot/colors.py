@@ -14,7 +14,9 @@ def _rgb_to_hex(rgb: Sequence[float]) -> str:
 
 def col2hex(cname: Union[str, Sequence[object]]) -> Union[str, List[str]]:
     single = isinstance(cname, str) or (
-        isinstance(cname, tuple) and len(cname) in (3, 4) and all(isinstance(v, (int, float)) for v in cname)
+        isinstance(cname, tuple)
+        and len(cname) in (3, 4)
+        and all(isinstance(v, (int, float)) for v in cname)
     )
     items = [cname] if single else list(cname)
     out = [_rgb_to_hex(to_rgb(c)) for c in items]
@@ -38,7 +40,10 @@ def adjust_colors(
 ) -> Union[str, List[str]]:
     single = isinstance(colors, str)
     items = [colors] if single else list(colors)
-    out = [_rgb_to_hex(rgba_to_rgb((to_rgb(c), alpha), background=background)) for c in items]
+    out = [
+        _rgb_to_hex(rgba_to_rgb((to_rgb(c), alpha), background=background))
+        for c in items
+    ]
     return out[0] if single else out
 
 
@@ -97,7 +102,11 @@ def blend_colors(
 ) -> Optional[str]:
     if mode not in ("blend", "average", "screen", "multiply"):
         raise ValueError("mode must be one of 'blend', 'average', 'screen', 'multiply'")
-    valid = [c for c in colors if c is not None and not (isinstance(c, float) and np.isnan(c))]
+    valid = [
+        c
+        for c in colors
+        if c is not None and not (isinstance(c, float) and np.isnan(c))
+    ]
     if not valid:
         return None
     if len(valid) == 1:

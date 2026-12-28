@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -60,10 +61,18 @@ class TestThisplot(unittest.TestCase):
     def test_colors_and_get_visual_colors(self) -> None:
         self.assertEqual(tp.col2hex("red"), "#FF0000")
         self.assertEqual(tp.adjust_colors("#000000", 0.5), "#808080")
-        self.assertEqual(tp.blend_colors(["#FF0000", "#0000FF"], mode="average"), "#9F409F")
-        self.assertEqual(tp.blend_colors(["#FF0000", "#00FF00"], mode="screen"), "#FFFF40")
-        self.assertEqual(tp.blend_colors(["#FF0000", "#00FF00"], mode="multiply"), "#404040")
-        self.assertEqual(tp.blend_colors(["#FF0000", "#0000FF"], mode="blend"), "#AA0055")
+        self.assertEqual(
+            tp.blend_colors(["#FF0000", "#0000FF"], mode="average"), "#9F409F"
+        )
+        self.assertEqual(
+            tp.blend_colors(["#FF0000", "#00FF00"], mode="screen"), "#FFFF40"
+        )
+        self.assertEqual(
+            tp.blend_colors(["#FF0000", "#00FF00"], mode="multiply"), "#404040"
+        )
+        self.assertEqual(
+            tp.blend_colors(["#FF0000", "#0000FF"], mode="blend"), "#AA0055"
+        )
         rnd = tp.simple_colors(5, palette="Chinese", seed=7)
         self.assertEqual(len(rnd), 5)
 
@@ -74,7 +83,9 @@ class TestThisplot(unittest.TestCase):
         by_pal = tp.get_colors("Chinese")
         self.assertEqual(len(by_pal), 8)
 
-        widget = tp.visual_colors(["#1772B4", "#ED5736"], names=["群青", "妃色"], title="Demo")
+        widget = tp.visual_colors(
+            ["#1772B4", "#ED5736"], names=["群青", "妃色"], title="Demo"
+        )
         self.assertIn("#1772B4", widget._repr_html_())
         self.assertIn("群<br>青", widget._repr_html_())
 
@@ -82,7 +93,9 @@ class TestThisplot(unittest.TestCase):
         self.assertEqual(tp.contrast_text("#162739"), "white")
         self.assertEqual(tp.contrast_text("#f5f8fb"), tp.SLATE["ink"])
         self.assertEqual(tp.contrast_text("black", alpha=0.15), tp.SLATE["ink"])
-        self.assertEqual(tp.contrast_text(["navy", "ivory"]), ["white", tp.SLATE["ink"]])
+        self.assertEqual(
+            tp.contrast_text(["navy", "ivory"]), ["white", tp.SLATE["ink"]]
+        )
 
         fig, ax = plt.subplots(figsize=(3.0, 2.5))
         t1 = tp.halo_text(ax, 0.5, 0.5, "72%", facecolor="#1772B4")
@@ -208,6 +221,62 @@ class TestThisplot(unittest.TestCase):
         self.assertEqual(ax2.get_ylim()[0], 0.0)
         plt.close(fig2)
 
+        # Manual xlim without FixedLocator ticks must still enclose plotted data span
+        fig3, ax3 = plt.subplots(figsize=(3.0, 2.5))
+        ax3.scatter([-0.14, 0.13], [-0.85, 0.92])
+        ax3.set_xlim(-0.155, 0.155)
+        ax3.set_ylim(-0.98, 1.05)
+        tp.theme_capped(ax3, x_cont=True, y_cont=True)
+        xb = ax3.spines["bottom"].get_bounds()
+        yb = ax3.spines["left"].get_bounds()
+        self.assertLessEqual(xb[0], -0.14)
+        self.assertGreaterEqual(xb[1], 0.13)
+        self.assertLessEqual(yb[0], -0.85)
+        self.assertGreaterEqual(yb[1], 0.92)
+        cb = tp.plot_colorbar(
+            plt.cm.ScalarMappable(cmap="RdBu_r"),
+            fig=fig3,
+            ax=ax3,
+            ticks=[0, 0.5, 1],
+            label="Score",
+        )
+        self.assertEqual(cb.orientation, "vertical")
+        self.assertGreater(cb.ax.get_position().x0, ax3.get_position().x1)
+        self.assertAlmostEqual(cb.outline.get_linewidth(), 0.45, places=2)
+        self.assertAlmostEqual(
+            cb.ax.get_position().width * fig3.get_size_inches()[0] * 25.4,
+            4.0,
+            places=2,
+        )
+        self.assertAlmostEqual(
+            cb.ax.get_position().height * fig3.get_size_inches()[1] * 25.4,
+            20.0,
+            places=2,
+        )
+        cb_h = tp.plot_colorbar(
+            plt.cm.ScalarMappable(cmap="RdBu_r"),
+            fig=fig3,
+            ax=ax3,
+            horizontal=True,
+        )
+        self.assertEqual(cb_h.orientation, "horizontal")
+        self.assertAlmostEqual(
+            cb_h.ax.get_position().width * fig3.get_size_inches()[0] * 25.4,
+            36.0,
+            places=2,
+        )
+        self.assertAlmostEqual(
+            cb_h.ax.get_position().height * fig3.get_size_inches()[1] * 25.4,
+            4.0,
+            places=2,
+        )
+
+        ax3.bar([0.0], [0.2], label="Group A")
+        leg = tp.place_legend(ax3)
+        self.assertEqual(leg._loc, 6)  # center left (anchored to right of axes)
+        self.assertAlmostEqual(leg.handlelength, 0.70, places=2)
+        plt.close(fig3)
+
     def _make_demo_fig(self):
         fig = tp.figure_preset("overview")
         ax = fig.add_subplot(111)
@@ -244,7 +313,9 @@ class TestThisplot(unittest.TestCase):
             )
             self.assertIn("#212529", mapped)
 
-            batch = tp.invert_figures(Path(td), output_dir=Path(td) / "dark_batch", quiet=True)
+            batch = tp.invert_figures(
+                Path(td), output_dir=Path(td) / "dark_batch", quiet=True
+            )
             self.assertEqual(len(batch), 2)
 
     def test_font_audit_unchecked_when_pdffonts_missing(self) -> None:
@@ -257,12 +328,23 @@ class TestThisplot(unittest.TestCase):
             fig = self._make_demo_fig()
             with tempfile.TemporaryDirectory() as td:
                 with self.assertRaisesRegex(RuntimeError, "unchecked"):
-                    tp.save_figure(fig, Path(td) / "unchecked_fig", formats=("pdf",), check_fonts=True)
+                    tp.save_figure(
+                        fig,
+                        Path(td) / "unchecked_fig",
+                        formats=("pdf",),
+                        check_fonts=True,
+                    )
 
     def test_font_audit_failed_on_non_arial_fallback(self) -> None:
-        fake_proc = subprocess.CompletedProcess(["pdffonts", "dummy.pdf"], 0, stdout=_PDFFONTS_FALLBACK, stderr="")
-        with mock.patch("thisplot.themes.shutil.which", return_value="/usr/bin/pdffonts"), \
-             mock.patch("thisplot.themes.subprocess.run", return_value=fake_proc):
+        fake_proc = subprocess.CompletedProcess(
+            ["pdffonts", "dummy.pdf"], 0, stdout=_PDFFONTS_FALLBACK, stderr=""
+        )
+        with (
+            mock.patch(
+                "thisplot.themes.shutil.which", return_value="/usr/bin/pdffonts"
+            ),
+            mock.patch("thisplot.themes.subprocess.run", return_value=fake_proc),
+        ):
             audit = tp.verify_pdf_fonts("dummy.pdf")
             self.assertEqual(audit["status"], "failed")
             self.assertFalse(audit["ok"])
@@ -272,12 +354,23 @@ class TestThisplot(unittest.TestCase):
             fig = self._make_demo_fig()
             with tempfile.TemporaryDirectory() as td:
                 with self.assertRaisesRegex(RuntimeError, "failed"):
-                    tp.save_figure(fig, Path(td) / "fallback_fig", formats=("pdf",), check_fonts=True)
+                    tp.save_figure(
+                        fig,
+                        Path(td) / "fallback_fig",
+                        formats=("pdf",),
+                        check_fonts=True,
+                    )
 
     def test_font_audit_passed_on_embedded_arial_mock(self) -> None:
-        fake_proc = subprocess.CompletedProcess(["pdffonts", "dummy.pdf"], 0, stdout=_PDFFONTS_ARIAL, stderr="")
-        with mock.patch("thisplot.themes.shutil.which", return_value="/usr/bin/pdffonts"), \
-             mock.patch("thisplot.themes.subprocess.run", return_value=fake_proc):
+        fake_proc = subprocess.CompletedProcess(
+            ["pdffonts", "dummy.pdf"], 0, stdout=_PDFFONTS_ARIAL, stderr=""
+        )
+        with (
+            mock.patch(
+                "thisplot.themes.shutil.which", return_value="/usr/bin/pdffonts"
+            ),
+            mock.patch("thisplot.themes.subprocess.run", return_value=fake_proc),
+        ):
             audit = tp.verify_pdf_fonts("dummy.pdf")
             self.assertEqual(audit["status"], "passed")
             self.assertTrue(audit["ok"])

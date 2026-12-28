@@ -25,21 +25,32 @@ def contrast_text(
         raise ValueError("background must be an opaque color")
 
     single = isinstance(colors, str) or (
-        isinstance(colors, tuple) and len(colors) in (3, 4) and all(isinstance(v, (int, float)) for v in colors)
+        isinstance(colors, tuple)
+        and len(colors) in (3, 4)
+        and all(isinstance(v, (int, float)) for v in colors)
     )
     seq = [colors] if single else list(colors)
     if not seq:
         return []
 
-    rgba = np.asarray([to_rgba(c) if c is not None else (0.0, 0.0, 0.0, 0.0) for c in seq], dtype=float)
+    rgba = np.asarray(
+        [to_rgba(c) if c is not None else (0.0, 0.0, 0.0, 0.0) for c in seq],
+        dtype=float,
+    )
     if alpha is None:
         op = rgba[:, 3:4]
     else:
         arr = np.asarray(alpha, dtype=float)
         if arr.ndim == 0:
             arr = np.full(len(seq), float(arr), dtype=float)
-        if arr.shape != (len(seq),) or np.any(~np.isfinite(arr)) or np.any((arr < 0) | (arr > 1)):
-            raise ValueError("alpha must be finite in [0, 1] with length 1 or matching colors")
+        if (
+            arr.shape != (len(seq),)
+            or np.any(~np.isfinite(arr))
+            or np.any((arr < 0) | (arr > 1))
+        ):
+            raise ValueError(
+                "alpha must be finite in [0, 1] with length 1 or matching colors"
+            )
         op = arr[:, None]
 
     comp = rgba[:, :3] * op + bg_rgba[:3][None, :] * (1.0 - op)
@@ -81,8 +92,14 @@ def halo_text(
         else:
             color = "white"
     if stroke_color is None:
-        stroke_color = tok["ink"] if color.lower() in ("white", "#ffffff", "#fff") else "white"
+        stroke_color = (
+            tok["ink"] if color.lower() in ("white", "#ffffff", "#fff") else "white"
+        )
 
-    t = ax.text(x, y, text, color=color, fontsize=fontsize, fontweight=fontweight, **kwargs)
-    t.set_path_effects([pe.withStroke(linewidth=lw, foreground=stroke_color), pe.Normal()])
+    t = ax.text(
+        x, y, text, color=color, fontsize=fontsize, fontweight=fontweight, **kwargs
+    )
+    t.set_path_effects(
+        [pe.withStroke(linewidth=lw, foreground=stroke_color), pe.Normal()]
+    )
     return t

@@ -77,7 +77,9 @@ class ChineseColors:
         from .visual_colors import visual_colors as _visual_colors
 
         if name_type not in ("pinyin", "chinese", "rgb", "hex"):
-            raise ValueError("name_type must be one of 'pinyin', 'chinese', 'rgb', 'hex'")
+            raise ValueError(
+                "name_type must be one of 'pinyin', 'chinese', 'rgb', 'hex'"
+            )
 
         n_total = len(self.colors)
         start = 1 if loc_range[0] <= 0 else max(1, int(loc_range[0]))
@@ -102,9 +104,7 @@ class ChineseColors:
         )
 
     def __repr__(self) -> str:
-        lines = [
-            f"Chinese Traditional Colors System (Total {len(self.colors)} colors)"
-        ]
+        lines = [f"Chinese Traditional Colors System (Total {len(self.colors)} colors)"]
         for cat in sorted(self.main_palettes):
             lines.append(f"  - {cat}: {len(self.main_palettes[cat])} colors")
         return "\n".join(lines)

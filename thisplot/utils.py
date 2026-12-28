@@ -5,7 +5,9 @@ from typing import Sequence, Tuple, Union
 import numpy as np
 
 
-def to_percent(x: Union[float, Sequence[float]], digits: int = 1) -> Union[str, list[str]]:
+def to_percent(
+    x: Union[float, Sequence[float]], digits: int = 1
+) -> Union[str, list[str]]:
     if isinstance(x, (int, float, np.number)):
         return f"{float(x) * 100:.{digits}f}%"
     return [f"{float(v) * 100:.{digits}f}%" for v in x]
@@ -18,7 +20,9 @@ def standardise(data: np.ndarray) -> np.ndarray:
     return np.where(std > 0, (arr - mean) / std, np.nan)
 
 
-def clip_symmetric_range(values: Sequence[float], quantile: float = 0.99) -> Tuple[float, float]:
+def clip_symmetric_range(
+    values: Sequence[float], quantile: float = 0.99
+) -> Tuple[float, float]:
     arr = np.asarray(values, dtype=float)
     finite = arr[np.isfinite(arr)]
     if finite.size == 0:
@@ -29,7 +33,9 @@ def clip_symmetric_range(values: Sequence[float], quantile: float = 0.99) -> Tup
     return (-lim, lim)
 
 
-def wilson_ci(k: int, n: int, z: float = 1.959963984540054) -> Tuple[float, float, float]:
+def wilson_ci(
+    k: int, n: int, z: float = 1.959963984540054
+) -> Tuple[float, float, float]:
     if n <= 0:
         return 0.0, 0.0, 0.0
     p = float(k) / float(n)

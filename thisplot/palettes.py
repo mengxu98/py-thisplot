@@ -19,7 +19,9 @@ def _ramp_hex(colors: Sequence[str], n: int) -> List[str]:
     out: List[str] = []
     for t in np.linspace(0.0, 1.0, n):
         r, g, b, _ = cmap(float(t))
-        out.append(f"#{int(round(r * 255)):02X}{int(round(g * 255)):02X}{int(round(b * 255)):02X}")
+        out.append(
+            f"#{int(round(r * 255)):02X}{int(round(g * 255)):02X}{int(round(b * 255)):02X}"
+        )
     return out
 
 
@@ -147,7 +149,10 @@ def palette_colors(
 
     if eff_type == "auto":
         non_na = [v for v in x_seq if not _is_missing(v)]
-        if non_na and all(isinstance(v, (int, float, np.number)) and not isinstance(v, bool) for v in non_na):
+        if non_na and all(
+            isinstance(v, (int, float, np.number)) and not isinstance(v, bool)
+            for v in non_na
+        ):
             eff_type = "continuous"
         else:
             eff_type = "discrete"
@@ -204,7 +209,9 @@ def palette_colors(
 
 
 def show_palettes(
-    palettes: Optional[Union[Mapping[str, Sequence[str]], Sequence[Sequence[str]]]] = None,
+    palettes: Optional[
+        Union[Mapping[str, Sequence[str]], Sequence[Sequence[str]]]
+    ] = None,
     *,
     type: Sequence[str] = ("discrete", "continuous"),
     index: Optional[Sequence[int]] = None,
@@ -243,7 +250,14 @@ def show_palettes(
             m = max(len(cols), 1)
             w = 1.0 / m
             for j, c in enumerate(cols):
-                ax.barh(row_idx, w, left=j * w, height=0.78, color=to_rgb(c), edgecolor="none")
+                ax.barh(
+                    row_idx,
+                    w,
+                    left=j * w,
+                    height=0.78,
+                    color=to_rgb(c),
+                    edgecolor="none",
+                )
         ax.set_yticks(range(n_rows))
         ax.set_yticklabels(list(reversed(list(selected.keys()))), fontsize=7.0)
         ax.set_xlim(0.0, 1.0)

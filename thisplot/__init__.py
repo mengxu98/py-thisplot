@@ -27,6 +27,7 @@ from .publication import (
     add_panel_label,
     figure_preset,
     place_legend,
+    plot_colorbar,
     resolve_dimensions,
     save_figure,
     style_patchwork,
@@ -64,7 +65,7 @@ from .utils import (
 )
 from .visual_colors import ColorSwatchHTML, visual_colors
 
-__version__ = "0.2.3"
+__version__ = "0.2.4"
 
 __all__ = [
     "__version__",
@@ -116,6 +117,7 @@ __all__ = [
     "add_panel_label",
     "add_fig_label",
     "place_legend",
+    "plot_colorbar",
     "invert_png",
     "invert_svg",
     "invert_figures",
