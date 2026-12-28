@@ -21,6 +21,13 @@ from .invert_png import invert_png
 from .invert_svg import invert_svg
 from .major_grid import major_grid
 from .palettes import chinese_palettes, palette_colors, show_palettes
+from .pdf_assembly import (
+    PdfPanel,
+    assemble_pdf_figure,
+    crop_pdf_tight,
+    layout_equal_height_row,
+    measure_aspect,
+)
 from .publication import (
     PRESETS,
     add_fig_label,
@@ -65,7 +72,7 @@ from .utils import (
 )
 from .visual_colors import ColorSwatchHTML, visual_colors
 
-__version__ = "0.2.4"
+__version__ = "0.2.5"
 
 __all__ = [
     "__version__",
@@ -118,6 +125,11 @@ __all__ = [
     "add_fig_label",
     "place_legend",
     "plot_colorbar",
+    "PdfPanel",
+    "crop_pdf_tight",
+    "measure_aspect",
+    "layout_equal_height_row",
+    "assemble_pdf_figure",
     "invert_png",
     "invert_svg",
     "invert_figures",
